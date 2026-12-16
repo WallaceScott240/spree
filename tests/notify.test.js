@@ -54,3 +54,15 @@ test('unseen counts what came after you last looked; newest first', () => {
   assert.equal(n.unseen(), 2);
   assert.deepEqual(n.list().map(x => x.text), ['Codex added: two', 'Codex added: one', 'shop: the map was drawn again']);
 });
+test('opening one marks only that one read; mark all read still clears every one', () => {
+  const { n } = setup();
+  const a = n.add({ kind: 'task', text: 'Codex added: one' }), b = n.add({ kind: 'task', text: 'Codex added: two' }), c = n.add({ kind: 'file', text: 'New file: x.md' });
+  assert.equal(n.unseen(), 3);
+  assert.equal(n.markRead(b.id), true);
+  assert.equal(n.unseen(), 2);
+  assert.deepEqual(n.withRead().map(x => `${x.text}:${x.unread}`), ['New file: x.md:true', 'Codex added: two:false', 'Codex added: one:true']);
+  assert.equal(n.markRead(b.id), false); assert.equal(n.markRead('nope'), false);
+  n.markSeen(); assert.equal(n.unseen(), 0); assert.equal(n.markRead(a.id), false);
+  n.add({ kind: 'task', text: 'Codex added: three' }); assert.equal(n.unseen(), 1);
+  assert.ok(c);
+});
