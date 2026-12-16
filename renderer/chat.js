@@ -106,6 +106,7 @@ const chat = (() => {
     const stick = m.node.isConnected && atEnd();
     if (m.error) { m.body.className = 'chat-text error'; m.body.textContent = m.text; }
     else { m.body.innerHTML = SpreeMarkdown.render(m.text || ''); linkBoxes(m.body, m.about); }
+    if (!m.pending) for (const card of proposals(m)) m.body.append(card);
     m.note.hidden = !m.pending; m.note.lastChild.textContent = m.status || 'Thinking';
     m.foot.replaceChildren();
     if (!m.pending) {
@@ -113,6 +114,40 @@ const chat = (() => {
       if (m.seconds) m.foot.append(el('span', '', m.seconds < 60 ? `${m.seconds}s` : `${Math.floor(m.seconds / 60)}m ${m.seconds % 60}s`));
     }
     if (stick) toEnd();
+  }
+  // A request the agent made, or one it was asked to delete: one press adds, replaces or deletes it on the map.
+  function proposals(m) {
+    const cards = [], names = boxNames.get(m.about);
+    for (const s of m.proposals || []) {
+      const card = el('div', 'map-suggestion chat-proposal'), done = m.settled?.[s.id], drop = s.type === 'delete-flow';
+      card.append(el('strong', '', drop ? `Delete the request “${s.flow.name}”` : `${s.before ? 'Change' : 'New'} request: ${s.flow.name}`));
+      if (!drop) {
+        card.append(el('p', 'muted', `“${s.flow.example}”, ${s.flow.steps.length} steps${s.lines.length ? `, ${s.lines.length} new line${s.lines.length === 1 ? '' : 's'} proven in the code` : ''}`));
+        const steps = el('details'), list = el('ol');
+        steps.append(el('summary', '', 'Steps'), list);
+        for (const st of s.flow.steps) list.append(el('li', '', `${st.when ? `${st.when}: ` : ''}${st.edge.split('>').map((id) => names?.get(id) || id)[st.back ? 'reverse' : 'slice']().join(' → ')}. ${st.says}`));
+        card.append(steps);
+      }
+      if (done) card.append(el('p', 'muted', done));
+      else {
+        const row = el('div', 'map-chips'), result = el('p', 'error');
+        const settle = async (yes) => {
+          for (const b of row.querySelectorAll('button')) b.disabled = true;
+          try {
+            await api.mapSettle({ map: s.map, suggestion: s.id, accept: yes });
+            (m.settled ||= {})[s.id] = yes ? (drop ? 'Deleted from the map.' : s.before ? 'Changed on the map.' : 'Added to the map.') : 'Dismissed.';
+            if (yes && mapView?.project === s.map) { closeMap(); showMap(s.map); }
+            paint(m);
+          } catch (e) { result.textContent = plainError(e); for (const b of row.querySelectorAll('button')) b.disabled = false; }
+        };
+        const go = el('button', drop ? 'yes danger' : 'yes', drop ? 'Delete request' : s.before ? 'Replace request' : 'Add request'), no = el('button', '', 'Dismiss');
+        go.type = no.type = 'button'; go.onclick = () => settle(true); no.onclick = () => settle(false);
+        row.append(go, no); card.append(row, result);
+      }
+      cards.push(card);
+    }
+    for (const p of m.problems || []) cards.push(el('p', 'error', `Not added: ${p}`));
+    return cards;
   }
   const later = (m) => { m.frame ||= requestAnimationFrame(() => paint(m)); };
   // [box-id] in an answer becomes a link to that box on the project's map.
@@ -146,7 +181,7 @@ const chat = (() => {
     if (k === key()) controls();
     try {
       const [r] = await Promise.all([api.ask({ id: topic, engine: who, question: text, job }), nameBoxes(topic)]);
-      m.text = r.text;
+      Object.assign(m, { text: r.text, proposals: r.proposals, problems: r.problems });
       m.seconds = Math.round((Date.now() - started) / 1000);
     } catch (e) {
       const why = plainError(e);

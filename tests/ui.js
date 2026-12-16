@@ -26,6 +26,8 @@ Agents.prototype.ask = function (o) {
     o.onEvent({ status: 'Reading store.js' }); while (hold === 'reading') await wait(20); o.onEvent({ text: 'Half an' }); while (hold === 'half' && !stopped) await wait(20); await wait(50); this.jobs.delete(o.job);
     if (stopped) throw new Error('Stopped.'); if (/please fail/.test(o.question)) throw new Error('No credit');
     if (o.question.startsWith('Describe this')) return JSON.stringify({ about: 'A small shop that takes orders.', floors: [{ id: 'front', name: 'The shop window', does: 'What customers see.' }], nodes: [{ id: 'src-ui-cart-js', floor: 'front', name: 'Shopping cart', does: 'Shows what is in the cart.', fails: 'The cart stays empty.', icon: 'card' }], flows: [{ id: 'buy', name: 'Buy something', example: 'One mug, please', steps: [{ edge: 'src-api-routes-js>src-core-orders-js', says: 'An order comes in.' }, { edge: 'src-core-orders-js>src-db-store-js', says: 'It is saved.' }] }] });
+    if (/^make a request/.test(o.question)) return 'Here is checkout.\n\n```spree-flow\n' + JSON.stringify({ flow: { id: 'checkout', name: 'Check out', example: 'Pay for my cart', steps: [{ edge: 'src-api-routes-js>src-core-orders-js', says: 'The order arrives.' }, { edge: 'src-core-orders-js>src-db-store-js', says: 'It is saved.' }] } }) + '\n```';
+    if (/^delete buy/.test(o.question)) return 'Done.\n\n```spree-flow-delete\n{"flow":"buy"}\n```';
     return 'It is kept in the **store**, see [src-db-store-js]. <img src=x onerror=alert(1)>';
   })();
 };
@@ -53,6 +55,16 @@ app.once('browser-window-created', (_, win) => win.webContents.once('did-finish-
     await press('Describe'); await until(`document.querySelector('[data-flow=buy]')`, 'the described request'); assert.match(asked.at(-1).question, /src-ui-cart-js/); await until(`document.querySelector('[data-box=src-ui-cart-js] .m2-title')?.textContent === 'Shopping cart'`, 'the described cart');
     await js(`document.querySelector('[data-flow=buy]').click()`); await shot('4-follow'); await js(`document.querySelector('[aria-label="Stop following"]').click()`);
     await press('Check code'); await until(`/matches the code/.test(document.querySelector('.map-side').innerText)`);
+    // the code moves on: Remap moves the references, and only when pressed
+    fs.writeFileSync(path.join(shop, 'src/core/orders.js'), '// moved down\n' + sample['src/core/orders.js']);
+    await press('Check code'); await until(`/Remap to this code/.test(document.querySelector('.map-side').innerText)`, 'the Remap button');
+    await press('Remap to this code'); await until(`/Remapped: \\d+ reference/.test(document.querySelector('.map-side')?.innerText) && /matches the code/.test(document.querySelector('.map-side').innerText)`, 'remapped');
+    // an agent makes a request and deletes one when asked; nothing changes before the press
+    await js(`chat.ask({ agent: 'codex', text: 'make a request for checkout' })`); await until(`${last}?.querySelector('.chat-proposal')`, 'the request card');
+    assert.equal(await js(`Boolean(document.querySelector('[data-flow=checkout]'))`), false);
+    await press('Add request'); await until(`document.querySelector('[data-flow=checkout]')`, 'the new request on the map');
+    await js(`chat.ask({ agent: 'codex', text: 'delete buy' })`); await until(`/Delete the request “Buy something”/.test(${last}?.innerText)`, 'the delete card');
+    await press('Delete request'); await until(`!document.querySelector('[data-flow=buy]') && /Deleted from the map/.test(${last}.innerText)`, 'the request gone');
     // the chat: what it is doing, its words, no markup from an agent, links to the map, other agents, stop
     hold = 'reading'; await js(`chat.ask({ agent: 'claude', text: 'Where is an order kept?' })`); await until(`/Reading store.js/.test(${last}?.innerText)`); hold = 'half'; await until(`/Half an/.test(${last}.innerText)`); hold = ''; await until(`${last}.querySelector('.chat-status').hidden`);
     assert.equal(await js(`${last}.querySelectorAll('img').length`), 0); assert.match(await js(`${last}.innerText`), /<img src=x/); assert.equal(asked.at(-1).root, shop); assert.match(asked.at(-1).system, /\[src-db-store-js\]/); await shot('5-chat');
@@ -64,9 +76,13 @@ app.once('browser-window-created', (_, win) => win.webContents.once('did-finish-
     fs.writeFileSync(path.join(process.env.SPREE_ROOT, 'work.md'), '# Work\n\n- [ ] (P1) Ship it\n- [ ] You: choose a name\n'); await until(`document.querySelectorAll('.task-item').length === 2`, 'the new tasks'); await shot('6-tasks');
     await js(`document.querySelector('.task-item input').click()`); await until(`document.getElementById('task-count').textContent === '1'`); assert.match(fs.readFileSync(path.join(process.env.SPREE_ROOT, 'work.md'), 'utf8'), /- \[x\] \(P1\) Ship it/);
     await js(`showOverview()`); await until(`/choose a name/.test(document.querySelector('.ov-today')?.innerText)`); await shot('7-overview');
-    await js(`showNotifications()`); await until(`/New file: work.md/.test(document.querySelector('.notif-page')?.innerText)`); await js(`openFile('Start here.md')`); await until(`/This folder is your spree vault/.test(document.querySelector('.file-page')?.innerText)`); await shot('8-note');
+    await js(`showNotifications()`); await until(`/New file: work.md/.test(document.querySelector('.notif-page')?.innerText)`);
+    const unread = await js(`document.querySelectorAll('.notif-row.new').length`); assert.ok(unread >= 2, 'several unread');
+    await js(`document.querySelector('.notif-row').click()`); await until(`/summary|Ollama|local model|model/i.test(document.querySelector('.notif-detail .notif-summary')?.className + document.querySelector('.notif-detail')?.innerText) && !/Summarising/.test(document.querySelector('.notif-detail').innerText)`, 'the summary or why there is none');
+    assert.equal(await js(`document.querySelectorAll('.notif-row.new').length`), unread - 1); // opening one reads only that one
+    await press('Mark all read'); await until(`document.querySelectorAll('.notif-row.new').length === 0`, 'all read'); await js(`openFile('Start here.md')`); await until(`/This folder is your spree vault/.test(document.querySelector('.file-page')?.innerText)`); await shot('8-note');
     assert.deepEqual(errors.filter(e => !/Security Warning/.test(e) && (threeD || !/WebGL/.test(e))), []);
-    console.log(`UI OK on ${process.platform}: welcome, map (${threeD ? '3D and flat' : 'flat, no 3D here'}), describe, check, chat, tasks, overview, notifications, notes`); clearTimeout(deadline); app.exit(0);
+    console.log(`UI OK on ${process.platform}: welcome, map (${threeD ? '3D and flat' : 'flat, no 3D here'}), describe, check, remap, chat, requests by agents, tasks, overview, notifications one by one, notes`); clearTimeout(deadline); app.exit(0);
   } catch (e) { console.error('FAIL', e, errors); await shot('fail').catch(() => {}); app.exit(1); }
 }));
 app.on('will-quit', () => { try { fs.rmSync(temp, { recursive: true, force: true }); } catch {} });

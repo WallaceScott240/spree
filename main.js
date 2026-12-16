@@ -11,6 +11,7 @@ const tasks = require('./lib/tasks');
 const { Maps } = require('./lib/map');
 const { Agents, AGENTS } = require('./lib/agents');
 const { Notifier } = require('./lib/notify');
+const { NotifDetails } = require('./lib/notif-detail');
 const { Backup } = require('./lib/backup');
 const { today, lastSeen, markSeen } = require('./lib/today');
 
@@ -122,8 +123,11 @@ handle('render-inline', async source => (await import('marked')).marked.parseInl
 handle('remember-file', file => { try { vault.resolvePath(root, file); state.lastNote = file; saveState(); } catch {} });
 handle('sidebar-width', width => { if (Number.isFinite(width) && width >= 190 && width <= 520) { state.sidebarWidth = width; saveState(); } });
 
-handle('notif-list', () => ({ items: notifier.list(), seenAt: notifier.seenAt(), unseen: notifier.unseen() }));
+const notifDetails = new NotifDetails({ root, notifier });
+handle('notif-list', () => { const details = notifDetails.all(); return { items: notifier.withRead().map(n => ({ ...n, detail: details[n.id] || null })), unseen: notifier.unseen() }; });
 handle('notif-seen', () => { notifier.markSeen(); });
+handle('notif-read', id => { notifier.markRead(text(id, 40)); return notifier.unseen(); });
+handle('notif-detail', id => notifDetails.get(text(id, 40)));
 
 const maps = new Maps({ vault: root }), agents = new Agents();
 const git = (cwd, args) => new Promise(resolve => execFile('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 8000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (e, out) => resolve(e ? '' : out)));
@@ -158,6 +162,7 @@ handle('project-remove', id => { maps.remove(text(id, 80)); });
 handle('map-load', id => mapState(id));
 handle('map-scan', id => { const had = maps.project(text(id, 80)).mapped, map = maps.scan(text(id, 80)); if (had) notifier.add({ kind: 'map', text: `${map.name}: the map was drawn again`, target: { map: map.id } }); return mapState(map.id); });
 handle('map-check', id => maps.check(text(id, 80)));
+handle('map-remap', id => maps.remap(text(id, 80)));
 handle('map-settle', ({ map, suggestion, accept } = {}) => { maps.settle(text(suggestion, 40), accept === true); return mapState(map); });
 const chatEvent = job => e => send('chat-event', { job, ...e });
 handle('map-describe', async ({ id, engine, job } = {}) => {
@@ -167,7 +172,8 @@ handle('map-describe', async ({ id, engine, job } = {}) => {
 });
 handle('ask', async ({ id, engine, question, job } = {}) => {
   const p = maps.project(text(id, 80)), q = text(question).trim(); if (!q) throw new Error('Type a question');
-  return { text: await agents.ask({ engine, root: p.root, system: maps.prompt(p.id, q), question: q, job: text(job, 80), topic: p.id, onEvent: chatEvent(text(job, 80)) }) };
+  const answer = await agents.ask({ engine, root: p.root, system: maps.prompt(p.id, q), question: q, job: text(job, 80), topic: p.id, onEvent: chatEvent(text(job, 80)) });
+  return p.mapped ? maps.takeProposals(p.id, answer, AGENTS[engine]) : { text: answer }; // requests the agent made or was asked to delete wait for a press
 });
 handle('ask-stop', job => agents.stop(text(job, 80)));
 handle('ask-new', (id, engine) => agents.forget(text(id, 80), text(engine, 20)));

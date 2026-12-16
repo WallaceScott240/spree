@@ -211,7 +211,18 @@ async function showMap(id, focus) {
     if (!panelOpen) setPanel(true);
     const good = r.total - r.moved.length - r.broken.length, out = [back(), el('h2', '', r.broken.length ? 'Part of the map is out of date' : 'The map matches the code'), el('p', 'map-does', `${good} of ${r.total} references are exact, ${r.moved.length} moved to another line and ${r.broken.length} are gone.`)];
     for (const [title, list, text] of [['Gone', r.broken, (x) => `${x.path}: ${x.why}`], ['Moved', r.moved, (x) => `line ${x.was} is now ${x.now}`]]) if (list.length) out.push(section(title, ...list.map((x) => { const p = el('p'); p.append(el('strong', '', x.name), ` ${text(x)}`); return p; })));
-    out.push(el('p', 'map-small', r.moved.length || r.broken.length ? 'Draw the map again to bring it up to date. What was described stays.' : 'Nothing in the project was changed.'));
+    if (r.moved.length) {
+      const result = el('p', 'map-small'), go = button('yes', 'Remap to this code', async () => {
+        go.disabled = true;
+        try { const next = await api.mapRemap(id); closeMap(); await showMap(id); mapView?.check(next); }
+        catch (e) { result.textContent = plainError(e); result.className = 'error'; go.disabled = false; }
+      });
+      result.textContent = r.broken.length ? `Moves ${r.moved.length} reference${r.moved.length === 1 ? '' : 's'} to the new lines. For the ${r.broken.length} gone, draw the map again or ask an agent.` : 'Moves every reference to its new line.';
+      const row = el('div', 'map-chips'); row.append(go);
+      out.push(section('The code has changed', row, result));
+    }
+    if (r.remapped !== undefined) out.push(el('p', 'map-small', `Remapped: ${r.remapped} reference${r.remapped === 1 ? '' : 's'} moved to the new lines.`));
+    out.push(el('p', 'map-small', r.broken.length ? 'Draw the map again to bring it up to date. What was described stays.' : 'Nothing in the project was changed. Only Remap changes the map.'));
     fresh(...out);
   }
   // Agents may suggest better words, with proof. Only a press here changes the map.
@@ -221,8 +232,11 @@ async function showMap(id, focus) {
       try { await api.mapSettle({ map: id, suggestion: s.id, accept: yes }); closeMap(); showMap(id); }
       catch (e) { result.textContent = plainError(e); }
     };
-    actions.append(button('yes', 'Accept', () => settle(true)), button('', 'Dismiss', () => settle(false)));
-    card.append(el('strong', '', `${box.get(s.item)?.name || line.get(s.item)?.what || s.item}, from ${s.by}`), el('p', '', `Now: ${s.before}`), el('p', '', `New: ${s.after}`), ...codeList(s.refs), actions, result);
+    const drop = s.type === 'delete-flow';
+    actions.append(button(drop ? 'yes danger' : 'yes', drop ? 'Delete request' : s.type === 'flow' ? (s.before ? 'Replace request' : 'Add request') : 'Accept', () => settle(true)), button('', 'Dismiss', () => settle(false)));
+    if (drop) card.append(el('strong', '', `Delete the request “${s.flow.name}”, from ${s.by}`), actions, result);
+    else if (s.type === 'flow') card.append(el('strong', '', `${s.before ? 'Change' : 'New'} request “${s.flow.name}”, from ${s.by}`), el('p', '', `“${s.flow.example}”, ${s.flow.steps.length} steps`), actions, result);
+    else card.append(el('strong', '', `${box.get(s.item)?.name || line.get(s.item)?.what || s.item}, from ${s.by}`), el('p', '', `Now: ${s.before}`), el('p', '', `New: ${s.after}`), ...codeList(s.refs), actions, result);
     return card;
   }
 
@@ -231,7 +245,7 @@ async function showMap(id, focus) {
   const watch = new ResizeObserver(() => { const now = root.clientWidth <= 900; if (now === narrow) return; narrow = now; setPanel(!now && localStorage.getItem('map-panel') !== 'closed', false); });
   if (narrow) panelOpen = false;
   watch.observe(root);
-  mapView = { project: id, note, pick: (n) => pick(n, true), close() { closed = true; clearTimeout(timer); scheme.onchange = null; watch.disconnect(); scene?.dispose(); scene = null; } };
+  mapView = { project: id, note, pick: (n) => pick(n, true), check: (r) => showCheck(r), close() { closed = true; clearTimeout(timer); scheme.onchange = null; watch.disconnect(); scene?.dispose(); scene = null; } };
   root.classList.toggle('no-panel', !panelOpen); side.inert = !panelOpen; panelToggle.setAttribute('aria-pressed', panelOpen);
   showIntro();
   await drawStage();
