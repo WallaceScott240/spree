@@ -70,6 +70,8 @@ spree add "Test on a phone" --to website.md --priority 1
 
 The Overview shows what is overdue, what is waiting on you, and what your agents finished since you last looked.
 
+Notifications list every task, file and map an agent touched. Open one to see which agent made it and a short summary written by the lightest model in your local Ollama. Opening one leaves the others unread.
+
 ![The Overview: two things waiting on you, three finished by Claude and Codex](docs/overview.png)
 
 ### A 3D map of any project
@@ -79,7 +81,8 @@ Choose a code folder and spree draws how it fits together: floors, boxes and the
 ![Following a question through spree's own code, in 3D](docs/map.gif)
 
 - Drawn from the code itself, with no agent needed. Press **Describe** and an agent puts every part into plain words.
-- Every box and line points at the code that proves it. **Check code** tells you what has moved since.
+- Every box and line points at the code that proves it. **Check code** tells you what has moved since, and **Remap** moves the map to the new lines.
+- Ask in the chat for a new request ("show me how checkout works") or to delete one. The agent builds it from real lines in the code, and it goes on the map when you press Add.
 - Reads JavaScript, TypeScript, Python, Go, Rust, Java, Ruby, C and more.
 
 Prefer it flat? 2D is one click away.
@@ -101,6 +104,7 @@ spree is meant to be changed. There is no framework and no build step: edit a fi
 - Your notes, tasks and maps are files in a folder on your computer. spree itself sends them nowhere. If you turn on backups, they go to your own git repository, when you press the button.
 - When you ask Claude Code or Codex, that agent sends what it reads to its own provider, under your own account. A local model sends nothing.
 - The usage chart counts from the logs those tools already keep on your computer.
+- To show who made a file, spree reads the Claude Code and Codex session files on your computer. Summaries come from your local Ollama. Neither leaves your computer.
 
 ## Contributing
 

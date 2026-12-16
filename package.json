@@ -1,6 +1,6 @@
 {
   "name": "spree",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "The agentic checklist: one list for you and your coding agents, with a 3D map of your code.",
   "license": "MIT",

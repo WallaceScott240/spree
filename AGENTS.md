@@ -21,7 +21,8 @@ Electron, plain JavaScript, no framework, no build step. Edit a file and open th
 | `lib/home.js` | where the vault and the settings are |
 | `lib/vault.js`, `lib/tasks.js`, `lib/today.js` | notes, tasks and who did what, the Today card |
 | `lib/scan.js` | draws a map from code: files to boxes, imports to lines |
-| `lib/map.js` | the map's rules, what an agent may change, the check against the files |
+| `lib/map.js` | the map's rules, what an agent may change or propose (words, requests), the check against the files and Remap |
+| `lib/notify.js`, `lib/notif-detail.js` | notifications and which are read; who made one and its local summary |
 | `lib/agents.js`, `lib/run.js`, `lib/local-agent.mjs` | asking Claude Code, Codex and Ollama; starting programs on all three systems |
 | `lib/cli.js`, `mcp/spree-mcp.js` | the same things for a terminal and for other agents |
 
@@ -37,6 +38,7 @@ Common changes:
 
 - **Agents only read.** They get a read-only set of tools. What a person types goes in on stdin, never as an argument.
 - **A map is never made up.** Each box and line has a `ref`: a file and the text on one line of it. What cannot be proven is left out.
+- **An agent proposes, a person decides.** New words, new requests and deleted requests wait in `.spree/map-suggestions.json` until someone presses Add, Delete or Dismiss.
 - **Nothing leaves without a press.** Backups show what they will send first. Files that hold secrets are never read for a map or sent to an agent.
 - **A page cannot touch the computer** except through `preload.js`. Text from files and agents is escaped before it is shown.
 - **It works on macOS, Windows and Linux.** Use `path`, not `/`. Start programs through `lib/run.js`. Keep Windows line endings.
