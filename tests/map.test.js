@@ -64,10 +64,50 @@ test('the connector and the command give the same answers', t => {
   const calls = [['tools/list'], ['tools/call', { name: 'spree_overview', arguments: {} }], ['tools/call', { name: 'map_impact', arguments: { box: 'files-js' } }], ['tools/call', { name: 'spree_complete_task', arguments: { task: 'Ship it' } }], ['tools/call', { name: 'constructor', arguments: {} }]];
   const r = spawnSync(process.execPath, [path.join(__dirname, '../mcp/spree-mcp.js')], { env, encoding: 'utf8', timeout: 20000, input: calls.map(([method, params], i) => JSON.stringify({ jsonrpc: '2.0', id: i, method, params })).join('\n') + '\n' });
   const by = new Map(r.stdout.trim().split('\n').map(l => JSON.parse(l)).map(m => [m.id, m.result])), said = i => by.get(i).content[0].text;
-  assert.deepEqual(by.get(0).tools.filter(x => !x.annotations.readOnlyHint).map(x => x.name), ['spree_add_task', 'spree_complete_task', 'map_suggest']);
+  assert.deepEqual(by.get(0).tools.filter(x => !x.annotations.readOnlyHint).map(x => x.name), ['spree_add_task', 'spree_complete_task', 'map_suggest', 'map_add_flow', 'map_delete_flow']);
   assert.match(said(1), /Ship it[\s\S]*my-shop/); assert.match(said(2), /Used directly by: \[desk-js\]/); assert.match(said(3), /Done: Ship it/); assert.equal(by.get(4).isError, true);
   assert.match(fs.readFileSync(path.join(vault, 'work.md'), 'utf8'), /- \[x\] \(P1\) Ship it/);
   const cli = (cwd, ...a) => spawnSync(process.execPath, [path.join(__dirname, '../bin/spree.js'), ...a], { cwd, env, encoding: 'utf8', timeout: 20000 });
   assert.match(cli(root, 'map', 'impact', 'files-js').stdout, /Used directly by: \[desk-js\]/); assert.equal(JSON.parse(cli(vault, 'map', '--project', id, '--json').stdout).id, id);
   const wrong = cli(root, 'map', 'trace', 'nope'); assert.equal(wrong.status, 1); assert.match(wrong.stderr, /Requests on this map/);
+});
+test('remap moves every reference that moved to its new line, and changes nothing else', t => {
+  const { maps, id, write } = setup(t), before = maps.load(id);
+  write('door.js', '// a new first line\n' + FILES['door.js']);
+  const r = maps.check(id);
+  assert.ok(r.moved.length > 0); assert.equal(r.broken.length, 0);
+  const after = maps.remap(id);
+  assert.deepEqual([after.remapped, after.moved.length, after.broken.length], [r.moved.length, 0, 0]);
+  const map = maps.load(id);
+  assert.deepEqual(map.nodes.map(n => n.name), before.nodes.map(n => n.name));
+  assert.equal(maps.remap(id).remapped, 0);
+});
+test('an agent makes, changes and deletes requests: real lines only, proof for a new one, and only a press changes the map', t => {
+  const { maps, id } = setup(t), file = maps.file(id), before = fs.readFileSync(file, 'utf8'), edges = maps.load(id).edges.map(e => e.id);
+  assert.ok(edges.includes('door-js>desk-js') && edges.includes('desk-js>files-js'));
+  const note = { name: 'Leave a note', example: 'Write this down', steps: [{ edge: 'door-js>desk-js', says: 'Comes in.' }, { edge: 'desk-js>files-js', says: 'Is noted.' }] };
+  assert.throws(() => maps.proposeFlow(id, { flow: { ...note, steps: [{ edge: 'door-js>files-js', says: 'Skips the desk.' }, { edge: 'desk-js>files-js', says: 'x' }] } }), /no line door-js>files-js/);
+  assert.throws(() => maps.proposeFlow(id, { flow: note, lines: [{ from: 'door-js', to: 'files-js', kind: 'call', what: 'Straight in', proof: [{ path: 'door.js', find: 'made_up(' }] }] }), /Not proven/);
+  const made = maps.proposeFlow(id, { flow: { ...note, steps: [{ edge: 'door-js>files-js', says: 'Straight to the notes.' }, { edge: 'door-js>files-js', says: 'Kept.', back: true }] }, lines: [{ from: 'door-js', to: 'files-js', kind: 'data', what: 'A quick note', proof: [{ path: 'door.js', find: 'export function open()' }] }], by: 'Local model' });
+  assert.equal(fs.readFileSync(file, 'utf8'), before); // nothing changed yet
+  maps.settle(made.id, true);
+  let map = maps.load(id);
+  assert.deepEqual(map.flows.map(f => f.id), ['leave-a-note']);
+  assert.equal(map.edges.find(e => e.id === 'door-js>files-js').refs[0].line, 2);
+  const change = maps.proposeFlow(id, { flow: { ...note, id: 'leave-a-note', name: 'A short note' } }), stale = maps.proposeFlow(id, { flow: { ...note, id: 'leave-a-note', name: 'Other words' } });
+  maps.settle(change.id, true);
+  assert.deepEqual(maps.load(id).flows.map(f => f.name), ['A short note']);
+  assert.throws(() => maps.settle(stale.id, true), /changed since/); maps.settle(stale.id, false);
+  assert.throws(() => maps.proposeDelete(id, { flow: 'nope' }), /Requests: leave-a-note/);
+  maps.settle(maps.proposeDelete(id, { flow: 'leave-a-note', by: 'Claude Code' }).id, true);
+  map = maps.load(id); assert.deepEqual(map.flows, []); assert.deepEqual(maps.pending(), []);
+});
+test('requests in a chat answer become proposals; broken ones are reported, not kept', t => {
+  const { maps, id } = setup(t);
+  assert.match(maps.flowGuide(id), /door-js>desk-js: /); assert.match(maps.prompt(id, 'a request'), /spree-flow/);
+  const ok = JSON.stringify({ flow: { name: 'Note', example: 'Note it', steps: [{ edge: 'door-js>desk-js', says: 'In.' }, { edge: 'desk-js>files-js', says: 'Noted.' }] } });
+  const r = maps.takeProposals(id, `Here it is.\r\n\r\n\`\`\`spree-flow\r\n${ok}\r\n\`\`\`\n\`\`\`spree-flow\n{"flow":{"name":"Bad","example":"x","steps":[{"edge":"x>y","says":"a"},{"edge":"y>z","says":"b"}]}}\n\`\`\`\n\`\`\`spree-flow-delete\nnot json\n\`\`\``, 'Codex');
+  assert.equal(r.text, 'Here it is.');
+  assert.deepEqual(r.proposals.map(p => `${p.type}:${p.item}:${p.by}`), ['flow:note:Codex']);
+  assert.match(r.problems[0], /no line x>y/); assert.match(r.problems[1], /not valid JSON/);
 });

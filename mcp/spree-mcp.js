@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // spree for any agent that speaks MCP: your tasks, your notes, and maps of your projects. Reading is free; adding and ticking
-// tasks is recorded with the agent's name; map_suggest changes nothing until you accept it in the app.
+// tasks is recorded with the agent's name; map_suggest, map_add_flow and map_delete_flow change nothing until you accept them in the app.
 const { vaultRoot } = require('../lib/home');
 const vault = require('../lib/vault');
 const tasks = require('../lib/tasks');
@@ -28,6 +28,17 @@ const TOOLS = {
   map_impact: { description: 'What breaks if this box changes: who uses it, what it uses, and which requests to test.', schema: { project, box: { type: 'string' } }, required: ['box'], read: true, run: a => say.impact(maps.impact(pick(a), a.box)) },
   map_check: { description: 'Is every box and line still true? Checks the map against the files.', schema: { project }, read: true, run: a => say.check(maps.check(pick(a))) },
   map_suggest: { description: 'Suggest clearer or corrected words for a box or line, with proof from the code. The owner accepts or dismisses it.', schema: { project, item: { type: 'string', description: 'Box or line id' }, field: { type: 'string', enum: ['name', 'does', 'fails', 'what'] }, text: { type: 'string', description: 'One plain line' }, proof: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, find: { type: 'string', description: 'Exact text on one line of that file' } }, required: ['path', 'find'], additionalProperties: false } } }, required: ['item', 'field', 'text', 'proof'], run: a => `Saved as suggestion ${maps.suggest(pick(a), { ...a, by }).id}. It waits in spree until the owner decides.` },
+  map_add_flow: {
+    description: 'Make a new request (or change one: same id) that follows one real action along lines on the map. A missing line may be added with proof from the code. It waits until the owner adds it in spree.',
+    schema: {
+      project,
+      flow: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, example: { type: 'string', description: 'A real example, in the words a person would use' }, steps: { type: 'array', items: { type: 'object', properties: { edge: { type: 'string', description: 'A line id, from>to' }, says: { type: 'string' }, back: { type: 'boolean', description: 'A reply along the same line' }, when: { type: 'string', description: 'Another way starts here' } }, required: ['edge', 'says'] } } }, required: ['name', 'example', 'steps'] },
+      lines: { type: 'array', items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, kind: { type: 'string', enum: ['import', 'call', 'stream', 'data', 'event'] }, what: { type: 'string' }, proof: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, find: { type: 'string' } }, required: ['path', 'find'] } } }, required: ['from', 'to', 'kind', 'what', 'proof'] } },
+    },
+    required: ['flow'],
+    run: a => { const s = maps.proposeFlow(pick(a), { ...a, by }); return `Saved as suggestion ${s.id}: ${s.before ? 'change' : 'new'} request “${s.flow.name}”, ${s.flow.steps.length} steps. It waits in spree until the owner decides.`; },
+  },
+  map_delete_flow: { description: 'Ask to delete a request the owner no longer wants. It waits for their press in spree.', schema: { project, request: { type: 'string', description: 'A request id from map_overview' } }, required: ['request'], run: a => { const s = maps.proposeDelete(pick(a), { flow: a.request, by }); return `Saved as suggestion ${s.id}: delete “${s.flow.name}”. The owner confirms it in spree.`; } },
 };
 const handle = handler({ name: 'spree', instructions: 'The user\'s tasks, notes and project maps. Call spree_overview first. When you finish a task that is on the list, call spree_complete_task.', tools: TOOLS });
 if (require.main === module) serve(handle);
