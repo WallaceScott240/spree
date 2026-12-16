@@ -18,12 +18,12 @@ const sample = {
 };
 for (const [f, text] of Object.entries(sample)) { fs.mkdirSync(path.dirname(path.join(shop, f)), { recursive: true }); fs.writeFileSync(path.join(shop, f), text); }
 dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [shop] });
-const { Agents } = require('../lib/agents'), asked = [];
+const { Agents } = require('../lib/agents'), asked = []; let hold = ''; // where the pretend agent waits: while 'reading', or 'half' way through its answer
 Agents.prototype.installed = async () => ({ claude: true, codex: false, local: true });
 Agents.prototype.ask = function (o) {
   asked.push(o); let stopped = false; const wait = ms => new Promise(r => setTimeout(r, ms)); this.jobs.set(o.job, {}); this.stop = () => { stopped = true; return true; };
   return (async () => {
-    o.onEvent({ status: 'Reading store.js' }); await wait(150); o.onEvent({ text: 'Half an' }); await wait(250); this.jobs.delete(o.job);
+    o.onEvent({ status: 'Reading store.js' }); while (hold === 'reading') await wait(20); o.onEvent({ text: 'Half an' }); while (hold === 'half' && !stopped) await wait(20); await wait(50); this.jobs.delete(o.job);
     if (stopped) throw new Error('Stopped.'); if (/please fail/.test(o.question)) throw new Error('No credit');
     if (o.question.startsWith('Describe this')) return JSON.stringify({ about: 'A small shop that takes orders.', floors: [{ id: 'front', name: 'The shop window', does: 'What customers see.' }], nodes: [{ id: 'src-ui-cart-js', floor: 'front', name: 'Shopping cart', does: 'Shows what is in the cart.', fails: 'The cart stays empty.', icon: 'card' }], flows: [{ id: 'buy', name: 'Buy something', example: 'One mug, please', steps: [{ edge: 'src-api-routes-js>src-core-orders-js', says: 'An order comes in.' }, { edge: 'src-core-orders-js>src-db-store-js', says: 'It is saved.' }] }] });
     return 'It is kept in the **store**, see [src-db-store-js]. <img src=x onerror=alert(1)>';
@@ -45,7 +45,7 @@ app.once('browser-window-created', (_, win) => win.webContents.once('did-finish-
     await shot('1-welcome');
     // a first project, mapped without any agent, in 3D and flat
     await press('Choose a project'); await until(`document.querySelector('.map-empty')`); await press('Draw the map'); await until(`document.querySelector('.map-side h2')?.textContent === 'How it fits together'`);
-    await until(`document.querySelector('.map-stage canvas, .m2-card')`, 'a drawn map'); const threeD = await js(`Boolean(document.querySelector('.map-stage canvas'))`); if (process.env.SPREE_NEED_3D) assert.ok(threeD, '3D was asked for and did not open'); await shot('2-map-3d');
+    await until(`document.querySelector('.map-stage canvas, .m2-card')`, 'a drawn map'); const threeD = await js(`Boolean(document.querySelector('.map-stage canvas'))`); if (process.env.SPREE_NEED_3D) assert.ok(threeD, `3D was asked for and did not open: ${errors.join(' ').slice(0, 900)}`); await shot('2-map-3d');
     if (threeD) await js(`document.querySelector('.map-tools [data-flat=true]').click()`); await until(`document.querySelectorAll('.m2-card').length === 11`, 'all 11 cards'); await shot('3-map-2d');
     await js(`document.querySelector('[data-box=src-core-orders-js]').click()`); await until(`document.querySelector('.map-side h2').textContent === 'Orders'`); assert.match(await js(`document.querySelector('.map-side').innerText`), /orders\.js:3/);
     await js(`document.querySelector('.map-requests button').click()`); for (let i = 0; i < 12; i++) await js(`document.querySelector('[aria-label="Next step"]').click()`); assert.equal(await js(`(([a, , b]) => a === b)(document.querySelector('.map-count').textContent.split(' '))`), true);
@@ -54,11 +54,11 @@ app.once('browser-window-created', (_, win) => win.webContents.once('did-finish-
     await js(`document.querySelector('[data-flow=buy]').click()`); await shot('4-follow'); await js(`document.querySelector('[aria-label="Stop following"]').click()`);
     await press('Check code'); await until(`/matches the code/.test(document.querySelector('.map-side').innerText)`);
     // the chat: what it is doing, its words, no markup from an agent, links to the map, other agents, stop
-    await js(`chat.ask({ agent: 'claude', text: 'Where is an order kept?' })`); await until(`/Reading store.js/.test(${last}?.innerText)`); await until(`/Half an/.test(${last}.innerText)`); await until(`${last}.querySelector('.chat-status').hidden`);
+    hold = 'reading'; await js(`chat.ask({ agent: 'claude', text: 'Where is an order kept?' })`); await until(`/Reading store.js/.test(${last}?.innerText)`); hold = 'half'; await until(`/Half an/.test(${last}.innerText)`); hold = ''; await until(`${last}.querySelector('.chat-status').hidden`);
     assert.equal(await js(`${last}.querySelectorAll('img').length`), 0); assert.match(await js(`${last}.innerText`), /<img src=x/); assert.equal(asked.at(-1).root, shop); assert.match(asked.at(-1).system, /\[src-db-store-js\]/); await shot('5-chat');
     await js(`document.querySelector('.chat-ref').click()`); await until(`document.querySelector('.map-side h2').textContent === 'Store'`, 'the linked box');
     await js(`chat.ask({ agent: 'local', text: 'please fail' })`); await until(`${last}?.querySelector('.error')?.textContent === 'No credit'`); assert.equal(await js(`document.querySelectorAll('.chat-msg').length`), 2);
-    await js(`chat.ask({ agent: 'codex', text: 'slow' })`); await until(`document.querySelector('.chat-send.stop')`); await js(`document.querySelector('.chat-send.stop').click()`); await until(`/Stopped\\./.test(${last}.innerText) && !${last}.querySelector('.error')`);
+    hold = 'half'; await js(`chat.ask({ agent: 'codex', text: 'slow' })`); await until(`document.querySelector('.chat-send.stop')`); await js(`document.querySelector('.chat-send.stop').click()`); await until(`/Stopped\\./.test(${last}.innerText) && !${last}.querySelector('.error')`);
     // tasks: a note written outside spree shows up by itself; a tick is saved in the file
     await js(`chat.open(false); showTasks()`); assert.equal(await js(`document.querySelectorAll('.map-page').length + (mapView ? 1 : 0)`), 0);
     fs.writeFileSync(path.join(process.env.SPREE_ROOT, 'work.md'), '# Work\n\n- [ ] (P1) Ship it\n- [ ] You: choose a name\n'); await until(`document.querySelectorAll('.task-item').length === 2`, 'the new tasks'); await shot('6-tasks');

@@ -1,6 +1,6 @@
 name: test
 on:
-  push: { branches: [main] }
+  push:
   pull_request:
 permissions:
   contents: read
@@ -27,6 +27,6 @@ jobs:
       - if: runner.os == 'Linux'
         run: xvfb-run -a npx electron --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist tests/ui.js
         env: { SPREE_NEED_3D: 1 }
-      - if: runner.os != 'Linux'
-        run: npx electron --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist tests/ui.js
+      - if: runner.os == 'Windows'
+        run: npx electron --use-angle=d3d11-warp --ignore-gpu-blocklist tests/ui.js
         env: { SPREE_NEED_3D: 1 }
