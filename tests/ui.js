@@ -45,7 +45,7 @@ app.once('browser-window-created', (_, win) => win.webContents.once('did-finish-
     await shot('1-welcome');
     // a first project, mapped without any agent, in 3D and flat
     await press('Choose a project'); await until(`document.querySelector('.map-empty')`); await press('Draw the map'); await until(`document.querySelector('.map-side h2')?.textContent === 'How it fits together'`);
-    await until(`document.querySelector('.map-stage canvas, .m2-card')`, 'a drawn map'); const threeD = await js(`Boolean(document.querySelector('.map-stage canvas'))`); await shot('2-map-3d');
+    await until(`document.querySelector('.map-stage canvas, .m2-card')`, 'a drawn map'); const threeD = await js(`Boolean(document.querySelector('.map-stage canvas'))`); if (process.env.SPREE_NEED_3D) assert.ok(threeD, '3D was asked for and did not open'); await shot('2-map-3d');
     if (threeD) await js(`document.querySelector('.map-tools [data-flat=true]').click()`); await until(`document.querySelectorAll('.m2-card').length === 11`, 'all 11 cards'); await shot('3-map-2d');
     await js(`document.querySelector('[data-box=src-core-orders-js]').click()`); await until(`document.querySelector('.map-side h2').textContent === 'Orders'`); assert.match(await js(`document.querySelector('.map-side').innerText`), /orders\.js:3/);
     await js(`document.querySelector('.map-requests button').click()`); for (let i = 0; i < 12; i++) await js(`document.querySelector('[aria-label="Next step"]').click()`); assert.equal(await js(`(([a, , b]) => a === b)(document.querySelector('.map-count').textContent.split(' '))`), true);

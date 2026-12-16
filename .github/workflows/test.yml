@@ -23,3 +23,10 @@ jobs:
         run: xvfb-run -a npx electron --no-sandbox tests/ui.js
       - if: runner.os != 'Linux'
         run: npm run test:ui
+      # These machines have no graphics card, so the first run proves the flat view; this one draws 3D in software.
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npx electron --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist tests/ui.js
+        env: { SPREE_NEED_3D: 1 }
+      - if: runner.os != 'Linux'
+        run: npx electron --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist tests/ui.js
+        env: { SPREE_NEED_3D: 1 }
