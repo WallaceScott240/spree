@@ -124,7 +124,7 @@ async function openFile(p, edit = false) {
     );
     const actions = el('div', 'file-actions');
     for (const [label, fn] of [
-      ['Reveal in Finder', () => api.reveal(p)],
+      [api.mac ? 'Reveal in Finder' : 'Show in folder', () => api.reveal(p)],
       ['Open with default app', () => api.openExternalFile(p)],
     ]) {
       const b = el('button', 'secondary', label);

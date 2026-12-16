@@ -2,6 +2,7 @@
    map from the code, an agent can describe it, and lib/map.js keeps it honest. map3d.js and map2d.js draw it with the same cards;
    this file is everything around it: projects, search, requests to follow, details. */
 let mapView = null; // what must be stopped when the page goes away
+let mapNo3D = false; // 3D failed here once, so maps open flat until 3D is asked for again
 
 function closeMap() { mapView?.close(); mapView = null; }
 
@@ -51,7 +52,7 @@ async function showMap(id, focus) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, scheme = matchMedia('(prefers-color-scheme: light)');
   const box = new Map(map.nodes.map((n) => [n.id, n])), line = new Map(map.edges.map((e) => [e.id, e])), colorOf = (n) => look.floorColor(map.floors.findIndex((f) => f.id === n.floor));
   let flow = null, part = '', steps = [], at = -1, playing = false, speed = 1, timer = 0, scene = null, closed = false, drawing = 0;
-  let flat = localStorage.getItem('map-view') ? localStorage.getItem('map-view') === 'flat' : calm, panelOpen = localStorage.getItem('map-panel') !== 'closed';
+  let flat = mapNo3D || (localStorage.getItem('map-view') ? localStorage.getItem('map-view') === 'flat' : calm), panelOpen = localStorage.getItem('map-panel') !== 'closed';
   const codeOf = (r) => `${r.path}:${r.line}`;
   const button = (cls, text, run, svg = '') => { const b = el('button', cls); b.type = 'button'; if (svg) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg>`; if (text) b.append(el('span', '', text)); b.onclick = run; return b; };
   const named = (b, label) => { b.title = label; b.setAttribute('aria-label', label); return b; };
@@ -67,7 +68,7 @@ async function showMap(id, focus) {
     if (hit) { pick(hit.id, true); search.value = ''; } else showText(`Nothing on the map matches “${search.value}”.`);
   };
   const modes = el('div', 'segments');
-  for (const [name, value] of [['3D', false], ['2D', true]]) { const b = button('', name, () => { if (flat === value) return; flat = value; localStorage.setItem('map-view', flat ? 'flat' : '3d'); drawStage(); }); b.dataset.flat = value; modes.append(b); }
+  for (const [name, value] of [['3D', false], ['2D', true]]) { const b = button('', name, () => { if (flat === value) return; flat = value; mapNo3D = false; localStorage.setItem('map-view', flat ? 'flat' : '3d'); drawStage(); }); b.dataset.flat = value; modes.append(b); }
   const check = button('map-btn', 'Check code', async () => { check.disabled = true; try { showCheck(await api.mapCheck(id)); } catch (e) { showText(plainError(e)); } finally { check.disabled = false; } }, I.check);
   check.title = 'Does the map still match the code?';
   const panelToggle = named(button('map-btn icon', '', () => setPanel(!panelOpen), I.panel), 'Details');
@@ -109,7 +110,7 @@ async function showMap(id, focus) {
     } catch (e) {
       if (closed || turn !== drawing) return;
       console.error(e);
-      if (!flat) { stage.replaceChildren(); flat = true; drawStage(); return; } // no 3D on this screen: the flat view has everything
+      if (!flat) { stage.replaceChildren(); flat = mapNo3D = true; note('3D does not work on this screen, so this is the flat view.'); drawStage(); return; } // no 3D on this screen: the flat view has everything
       showText(plainError(e)); return;
     }
     if (flow) { scene.flow([...new Set(steps.map((s) => s.edge))]); if (at >= 0) show(at, false); }

@@ -50,7 +50,7 @@ app.once('browser-window-created', (_, win) => win.webContents.once('did-finish-
     await js(`document.querySelector('[data-box=src-core-orders-js]').click()`); await until(`document.querySelector('.map-side h2').textContent === 'Orders'`); assert.match(await js(`document.querySelector('.map-side').innerText`), /orders\.js:3/);
     await js(`document.querySelector('.map-requests button').click()`); for (let i = 0; i < 12; i++) await js(`document.querySelector('[aria-label="Next step"]').click()`); assert.equal(await js(`(([a, , b]) => a === b)(document.querySelector('.map-count').textContent.split(' '))`), true);
     // an agent describes it; what it said about the cart is on the map, and its request can be followed
-    await press('Describe'); await until(`document.querySelector('[data-flow=buy]')`, 'the described request'); assert.match(asked.at(-1).question, /src-ui-cart-js/); assert.equal(await js(`document.querySelector('[data-box=src-ui-cart-js] .m2-title').textContent`), 'Shopping cart');
+    await press('Describe'); await until(`document.querySelector('[data-flow=buy]')`, 'the described request'); assert.match(asked.at(-1).question, /src-ui-cart-js/); await until(`document.querySelector('[data-box=src-ui-cart-js] .m2-title')?.textContent === 'Shopping cart'`, 'the described cart');
     await js(`document.querySelector('[data-flow=buy]').click()`); await shot('4-follow'); await js(`document.querySelector('[aria-label="Stop following"]').click()`);
     await press('Check code'); await until(`/matches the code/.test(document.querySelector('.map-side').innerText)`);
     // the chat: what it is doing, its words, no markup from an agent, links to the map, other agents, stop
@@ -65,7 +65,7 @@ app.once('browser-window-created', (_, win) => win.webContents.once('did-finish-
     await js(`document.querySelector('.task-item input').click()`); await until(`document.getElementById('task-count').textContent === '1'`); assert.match(fs.readFileSync(path.join(process.env.SPREE_ROOT, 'work.md'), 'utf8'), /- \[x\] \(P1\) Ship it/);
     await js(`showOverview()`); await until(`/choose a name/.test(document.querySelector('.ov-today')?.innerText)`); await shot('7-overview');
     await js(`showNotifications()`); await until(`/New file: work.md/.test(document.querySelector('.notif-page')?.innerText)`); await js(`openFile('Start here.md')`); await until(`/This folder is your spree vault/.test(document.querySelector('.file-page')?.innerText)`); await shot('8-note');
-    assert.deepEqual(errors.filter(e => !/Security Warning/.test(e)), []);
+    assert.deepEqual(errors.filter(e => !/Security Warning/.test(e) && (threeD || !/WebGL/.test(e))), []);
     console.log(`UI OK on ${process.platform}: welcome, map (${threeD ? '3D and flat' : 'flat, no 3D here'}), describe, check, chat, tasks, overview, notifications, notes`); clearTimeout(deadline); app.exit(0);
   } catch (e) { console.error('FAIL', e, errors); await shot('fail').catch(() => {}); app.exit(1); }
 }));

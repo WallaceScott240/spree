@@ -186,7 +186,7 @@ function backupStrip(b, reload) {
 }
 function backupReview(p, box, reload) {
   const list = (cls, rows) => { const ul = el('ul', cls); ul.append(...rows.map((r) => el('li', '', r))); return ul; };
-  const out = [el('strong', '', p.files ? `${p.files} file${p.files === 1 ? '' : 's'}, ${size(p.size)}` : 'No new files, only steps already saved on this Mac')];
+  const out = [el('strong', '', p.files ? `${p.files} file${p.files === 1 ? '' : 's'}, ${size(p.size)}` : 'No new files, only steps already saved on this computer')];
   out.push(el('p', 'ov-muted', `To ${p.remote}, branch ${p.target}`));
   if (p.folders.length) out.push(list('backup-folders', p.folders.map((f) => `${f.folder} · ${f.files} file${f.files === 1 ? '' : 's'}, ${size(f.size)}${f.removed ? `, ${f.removed} removed` : ''}`)));
   if (p.secrets.length) out.push(el('p', 'error', 'Not safe to back up yet. These look like keys. Remove them, or add the file to .gitignore:'), list('backup-folders', p.secrets.map((s) => `${s.path}, line ${s.line}: ${s.kind}`)));

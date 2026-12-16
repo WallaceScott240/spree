@@ -84,7 +84,7 @@ test('when GitHub cannot be reached it says so, and the next backup sends the sa
   const { git, write, backup, remote, onRemote } = setup(t);
   write('n.md', 'n'); git('remote', 'set-url', 'origin', remote + '-missing');
   let p = await backup.preview(); const r = await backup.run(p.token);
-  assert.equal(r.ok, false); assert.match(r.message, /Saved on this Mac .* but not on GitHub/);
+  assert.equal(r.ok, false); assert.match(r.message, /Saved on this computer .* but not on GitHub/);
   git('remote', 'set-url', 'origin', remote);
   p = await backup.preview(); assert.equal(p.files, 0); assert.equal(p.unpushed, 1);
   assert.equal((await backup.run(p.token)).ok, true); assert.equal(onRemote('work'), git('rev-parse', 'HEAD'));

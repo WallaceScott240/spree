@@ -5,7 +5,7 @@ const { EventEmitter } = require('node:events');
 const os = require('node:os');
 const path = require('node:path');
 const { Agents, eventReader } = require('../lib/agents');
-const { start, WINDOWS } = require('../lib/run');
+const { start, stop, WINDOWS } = require('../lib/run');
 
 function fake(reply) {
   const seen = [], starter = (file, args, opts) => {
@@ -43,5 +43,6 @@ test('a live answer: what the agent is doing, its words as they come, from piece
 test('programs start for real, with their question on stdin', async () => {
   const child = start(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], { cwd: os.tmpdir() }); let out = ''; child.stdout.on('data', d => { out += d; }); child.stdin.end('héllo "there"');
   assert.equal(await new Promise(r => child.on('close', r)), 0); assert.equal(out, 'héllo "there"');
+  const slow = start(process.execPath, ['-e', 'setInterval(() => {}, 1000)']), gone = new Promise(r => slow.on('close', r)); stop(slow); await gone; // would time out if stopping did nothing
   if (WINDOWS) assert.throws(() => start(path.join(os.tmpdir(), 'x.cmd'), ['a & calc']), /cannot be passed safely/);
 });
