@@ -52,7 +52,7 @@ async function showMap(id, focus) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, scheme = matchMedia('(prefers-color-scheme: light)');
   const box = new Map(map.nodes.map((n) => [n.id, n])), line = new Map(map.edges.map((e) => [e.id, e])), colorOf = (n) => look.floorColor(map.floors.findIndex((f) => f.id === n.floor));
   let flow = null, part = '', steps = [], at = -1, playing = false, speed = 1, timer = 0, scene = null, closed = false, drawing = 0;
-  let flat = mapNo3D || (localStorage.getItem('map-view') ? localStorage.getItem('map-view') === 'flat' : calm), panelOpen = localStorage.getItem('map-panel') !== 'closed';
+  let flat = mapNo3D || localStorage.getItem('map-view') === 'flat', panelOpen = localStorage.getItem('map-panel') !== 'closed';
   const codeOf = (r) => `${r.path}:${r.line}`;
   const button = (cls, text, run, svg = '') => { const b = el('button', cls); b.type = 'button'; if (svg) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg>`; if (text) b.append(el('span', '', text)); b.onclick = run; return b; };
   const named = (b, label) => { b.title = label; b.setAttribute('aria-label', label); return b; };
