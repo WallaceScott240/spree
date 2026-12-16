@@ -2,7 +2,7 @@
   "name": "spree",
   "version": "1.0.0",
   "private": true,
-  "description": "Your tasks, your coding agents and a 3D map of any project, in one quiet app. Plain files, on your own computer.",
+  "description": "The agentic checklist: one list for you and your coding agents, with a 3D map of your code.",
   "license": "MIT",
   "main": "main.js",
   "bin": { "spree": "bin/spree.js" },
