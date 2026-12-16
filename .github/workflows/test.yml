@@ -1,0 +1,25 @@
+name: test
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run setup -- --no-link
+      - run: npm test
+      - run: npm run check
+      # A build machine on Linux has no screen and no sandbox helper; a person's computer has both.
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npx electron --no-sandbox tests/ui.js
+      - if: runner.os != 'Linux'
+        run: npm run test:ui

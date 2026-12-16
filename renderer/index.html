@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' spree: data: blob:; media-src spree:; frame-src spree:; connect-src 'self' spree:; object-src 'none'; base-uri 'none'"
+    >
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>spree</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="chat.css">
+    <link rel="stylesheet" href="map.css">
+  </head>
+  <body>
+    <!-- Navigation and vault explorer -->
+    <div class="layout">
+      <aside id="sidebar" class="sidebar">
+        <div class="drag-strip"></div>
+        <header class="side-head">
+          <button id="home" class="brand">spree<span class="brand-dot">.</span></button>
+          <button id="new-note" class="icon-button" title="New note" aria-label="New note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 5v14M5 12h14"></path>
+            </svg>
+          </button>
+        </header>
+        <div class="side-nav">
+          <button id="overview-nav" class="nav-button">
+            <span class="nav-label" data-icon="home">Overview</span>
+          </button>
+          <button id="tasks-nav" class="nav-button active">
+            <span class="nav-label" data-icon="tasks">Tasks</span>
+            <span id="task-count" class="count">0</span>
+          </button>
+          <button id="notif-nav" class="nav-button">
+            <span class="nav-label" data-icon="bell">Notifications</span>
+            <span id="notif-count" class="count notif-count" hidden>0</span>
+          </button>
+          <button id="map-nav" class="nav-button"><span class="nav-label" data-icon="layers">Map</span></button>
+          <button id="search-nav" class="nav-button">
+            <span class="nav-label" data-icon="search">Search</span>
+            <span class="hint" data-key="K"></span>
+          </button>
+        </div>
+        <div class="section-label">Files</div>
+        <nav id="tree" aria-label="Files"></nav>
+      </aside>
+      <div id="resizer" role="separator" aria-label="Resize sidebar"></div>
+
+      <!-- On a Mac the header also drags the window. -->
+      <main class="main">
+        <div class="topbar">
+          <div id="breadcrumb" class="breadcrumb"></div>
+          <span id="dirty" class="dirty" hidden>Unsaved</span>
+          <div class="top-actions">
+            <button id="mode" hidden>Edit</button>
+            <button id="chat-toggle" class="ask-toggle" aria-expanded="false" aria-controls="chat"><span data-icon="chat"></span>Ask<kbd data-key="J"></kbd></button>
+          </div>
+        </div>
+        <div id="workspace" class="workspace"></div>
+      </main>
+      <aside id="chat" class="chat" aria-label="Chat with your agents" hidden></aside>
+    </div>
+
+    <!-- Note creation and search dialogs -->
+    <dialog id="new-dialog">
+      <form id="new-form">
+        <h2>New note</h2>
+        <label>Name<input id="note-name" required autocomplete="off" placeholder="My checklist"></label>
+        <label>Folder<select id="note-folder"></select></label>
+        <p id="new-error" class="error"></p>
+        <div class="dialog-actions">
+          <button type="button" data-close="new-dialog">Cancel</button>
+          <button class="primary">Create note</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="search-dialog" class="search-dialog">
+      <div class="search-box">
+        <input id="search-input" type="search" placeholder="Search files and content…" autocomplete="off" aria-label="Search">
+        <button data-close="search-dialog" aria-label="Close">×</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </dialog>
+
+    <!-- Renderer dependencies -->
+    <script src="../node_modules/@highlightjs/cdn-assets/highlight.min.js"></script>
+    <script src="../lib/priorities.js"></script>
+    <script src="core.js"></script>
+    <script src="sidebar.js"></script>
+    <script src="overview.js"></script>
+    <script src="tasks.js"></script>
+    <script src="files.js"></script>
+    <script src="search.js"></script>
+    <script src="map.js"></script>
+    <script src="notifications.js"></script>
+    <script src="markdown.js"></script>
+    <script src="chat.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
