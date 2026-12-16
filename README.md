@@ -25,7 +25,7 @@
 
 ![The Tasks page: open work by priority, and a finished task marked as done by Claude](docs/tasks.png)
 
-Coding agents are good at finishing things, and bad at telling you what is left. spree gives you and them the same list. It is a desktop app on top of plain Markdown files: every `- [ ]` in your notes is a task. Claude Code, Codex or a model on your own computer can read the list, add to it and tick things off. Each tick is recorded with who did it and when.
+Coding agents are good at finishing things, and bad at telling you what is left. spree gives you and them the same list. It is a desktop app on top of plain Markdown files: every `- [ ]` in your notes is a task. Claude Code, Codex and any other agent that speaks MCP can read the list, add to it and tick things off. Each tick is recorded with who did it and when.
 
 No account, no server, no tracking. It starts empty.
 
